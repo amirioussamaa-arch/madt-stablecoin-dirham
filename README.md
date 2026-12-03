@@ -16,7 +16,7 @@ Projet collectif du TP3 Blockchain, Master FinTech (Pr. Elbasri), Groupe 11.
 | Nom | Compte GitHub | Rôle dans la simulation |
 |---|---|---|
 | Amiri Oussama | [@amirioussamaa-arch](https://github.com/amirioussamaa-arch) | Administrateur, Émetteur |
-| Mehdi Adraoui | [À COMPLÉTER] | Auditeur |
+| Mehdi Adraoui | [@madraoui3169-jpg](https://github.com/madraoui3169-jpg) | Auditeur |
 
 ## Sujet et question traitée
 
