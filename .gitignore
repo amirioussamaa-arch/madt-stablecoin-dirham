@@ -1,0 +1,10 @@
+# Secrets : ne jamais publier
+.env
+*.key
+secrets*
+
+# Dépendances et fichiers générés
+node_modules/
+test/MADT.json
+artifacts/
+cache/

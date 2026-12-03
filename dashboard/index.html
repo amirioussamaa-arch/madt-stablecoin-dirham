@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MADT — Tableau de bord de suivi des réserves (simulation)</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-0: #f6f7f9;
+    --surface-1: #ffffff;
+    --border: #e3e5e8;
+    --grid: #eceef1;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;          /* réserves attestées */
+    --series-2: #f47230;          /* offre en circulation */
+    --good: #0aac23;
+    --warning: #fbb315;
+    --critical: #dc3c3d;
+    --good-ink: #006c10;
+    --warning-ink: #8a5a00;
+    --critical-ink: #b42324;
+    --banner: #fff4d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         background: var(--surface-0); color: var(--text-primary); }
+  .viz-root { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+  .banner { background: var(--banner); border: 1px solid #f0d58a; border-radius: 8px; padding: 10px 14px;
+            font-size: 14px; margin-bottom: 16px; }
+  header h1 { font-size: 22px; margin: 0 0 4px; }
+  header .meta { color: var(--text-secondary); font-size: 13px; line-height: 1.6; word-break: break-all; }
+  header a, footer a, td a { color: #1b64be; }
+  .mode { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px;
+          background: #e8f1fc; color: #1b64be; margin-left: 6px; vertical-align: middle; }
+  .controls[hidden] { display: none; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 4px; font-size: 13px; }
+  .controls button { border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px;
+                     padding: 6px 10px; cursor: pointer; font: inherit; }
+  .controls button[aria-pressed="true"] { background: #191919; color: #fff; border-color: #191919; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card .label { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+  .card .value { font-size: 26px; font-weight: 650; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .card .sub { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; margin-top: 6px; }
+  .status .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .z-verte .dot { background: var(--good); }   .z-verte { color: var(--good-ink); }
+  .z-orange .dot { background: var(--warning); } .z-orange { color: var(--warning-ink); }
+  .z-rouge .dot { background: var(--critical); } .z-rouge { color: var(--critical-ink); }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .panel h2 { font-size: 16px; margin: 0 0 4px; }
+  .panel .hint { font-size: 12px; color: var(--text-secondary); margin: 0 0 10px; }
+  .legend { display: flex; gap: 16px; font-size: 13px; margin-bottom: 6px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+  #chart { position: relative; }
+  #chart svg { width: 100%; height: auto; display: block; }
+  .tooltip { position: absolute; pointer-events: none; background: #191919; color: #fff; font-size: 12px;
+             padding: 8px 10px; border-radius: 6px; line-height: 1.5; white-space: nowrap; opacity: 0; transition: opacity .1s; }
+  .bars .row { display: grid; grid-template-columns: 190px 1fr 140px; gap: 10px; align-items: center; margin: 8px 0; font-size: 13px; }
+  .bars .track { background: var(--grid); border-radius: 4px; height: 14px; }
+  .bars .fill { background: var(--series-1); height: 14px; border-radius: 4px; }
+  .bars .amt { text-align: right; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+  .alerte { border: 1px solid #f3b9b9; background: #fdecec; padding: 8px 12px; border-radius: 4px;
+            font-size: 13px; margin: 0 0 16px; display: none; }
+  footer { font-size: 12px; color: var(--text-secondary); line-height: 1.7; margin-top: 24px; }
+  @media (max-width: 600px) { .bars .row { grid-template-columns: 1fr; gap: 4px; } .bars .amt { text-align: left; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+
+  <div class="banner"><strong>Simulation pédagogique — testnet Sepolia — aucune valeur réelle.</strong>
+    Le MADT n'est ni une monnaie, ni un produit financier, ni échangeable contre des dirhams.</div>
+
+  <header>
+    <h1>MADT — Tableau de bord de suivi des réserves <span class="mode" id="mode">Mode démo</span></h1>
+    <div class="meta" id="meta">Chargement…</div>
+  </header>
+
+  <div class="controls" id="demoControls" hidden>
+    <span>Scénario affiché :</span>
+  </div>
+
+  <div class="alerte" id="alerte"></div>
+
+  <section class="cards" aria-label="Indicateurs principaux">
+    <div class="card"><div class="label">Offre en circulation</div><div class="value" id="kOffre">—</div><div class="sub">MADT (totalSupply)</div></div>
+    <div class="card"><div class="label">Réserves attestées</div><div class="value" id="kRes">—</div><div class="sub" id="kResSub">MAD (simulé)</div></div>
+    <div class="card"><div class="label">Ratio de couverture</div><div class="value" id="kRatio">—</div><div id="kZone"></div></div>
+    <div class="card"><div class="label">Excédent / déficit</div><div class="value" id="kEcart">—</div><div class="sub" id="kEtat">—</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Réserves attestées et offre en circulation</h2>
+    <p class="hint">Chaque point correspond à une opération (émission, remboursement ou attestation). Survolez un point pour le détail.</p>
+    <div class="legend">
+      <span><i style="border-color:var(--series-1)"></i>Réserves attestées (MAD, simulé)</span>
+      <span><i style="border-color:var(--series-2);border-top-style:dashed"></i>Offre en circulation (MADT)</span>
+    </div>
+    <div id="chart"><div class="tooltip" id="tip"></div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Composition des réserves (simulée)</h2>
+    <p class="hint">Composition cible du plan : 60 % liquidités à vue, 35 % bons du Trésor à court terme, 5 % compte de ségrégation. Montants calculés sur la réserve attestée affichée.</p>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Journal des opérations</h2>
+    <p class="hint">Version tableau des données du graphique. En mode réel, chaque ligne renvoie à sa transaction sur Sepolia Etherscan.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Étape</th><th>Opération</th><th class="num">Montant</th><th class="num">Réserves</th><th class="num">Offre</th><th class="num">Ratio</th><th>Transaction</th></tr></thead>
+      <tbody id="journal"></tbody>
+    </table></div>
+  </section>
+
+  <footer>
+    <strong>Sources des données :</strong> lecture directe du contrat MADT sur Sepolia (totalSupply, reservesAttestees, événements) ;
+    composition des réserves et montants : données simulées du Groupe 11 (data/reserves.csv, data/scenarios.csv). Voir SOURCES.md.<br>
+    <strong>Limites :</strong> les réserves sont simulées ; le tableau de bord vérifie la cohérence entre l'offre et la dernière réserve publiée,
+    il ne prouve pas l'existence d'actifs réels.<br>
+    Groupe 11 — Master FinTech, TP3 Blockchain (Pr. Elbasri) — Amiri Oussama, Mehdi Adraoui.
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+/* =====================================================================
+   CONFIGURATION — à compléter après le déploiement sur Sepolia
+   (ou passer les valeurs dans l'URL : index.html?address=0x...&from=1234567)
+   ===================================================================== */
+const CONFIG = {
+  contractAddress: "",                                        // adresse du contrat MADT
+  deployBlock: 0,                                             // numéro du bloc de déploiement
+  rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",      // nœud public Sepolia (gratuit)
+  explorer: "https://sepolia.etherscan.io"
+};
+
+const params = new URLSearchParams(location.search);
+if (params.get("address")) CONFIG.contractAddress = params.get("address");
+if (params.get("from")) CONFIG.deployBlock = Number(params.get("from"));
+
+const COMPOSITION = [
+  ["Liquidités à vue", 0.60],
+  ["Bons du Trésor à court terme", 0.35],
+  ["Compte de ségrégation", 0.05]
+];
+
+/* Données de démonstration : scénarios S0 à S5 du plan (montants en MAD / MADT simulés) */
+const DEMO = [
+  { etape: "S0", op: "Dépôt attesté + émission initiale", montant: 1000000, reserves: 1000000, offre: 1000000 },
+  { etape: "S1", op: "Émission (dépôt attesté puis mint)", montant: 250000, reserves: 1250000, offre: 1250000 },
+  { etape: "S2", op: "Transfert entre deux comptes", montant: 75000, reserves: 1250000, offre: 1250000 },
+  { etape: "S3", op: "Remboursement (redeem)", montant: 100000, reserves: 1150000, offre: 1150000 },
+  { etape: "S4", op: "Choc : réserve revalorisée à −3 %", montant: 34500, reserves: 1115500, offre: 1150000, pause: true },
+  { etape: "S5", op: "Réapprovisionnement attesté", montant: 50000, reserves: 1165500, offre: 1150000 }
+];
+
+const ABI = [
+  "function totalSupply() view returns (uint256)",
+  "function reservesAttestees() view returns (uint256)",
+  "function paused() view returns (bool)",
+  "function derniereAttestation() view returns (uint256)",
+  "function derniereReference() view returns (string)",
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
+  "event ReserveDeposited(address indexed emetteur, uint256 montant, string ref)",
+  "event ReserveUpdated(uint256 valeur, uint256 dateArrete, string ref)",
+  "event MintedAgainstReserve(address indexed destinataire, uint256 montant, uint256 reserves, uint256 nouvelleOffre)",
+  "event Redeemed(address indexed detenteur, uint256 montant, uint256 reserves, uint256 offre)",
+  "event CoverageAlert(uint256 ratioBps)",
+  "event Paused(address account)",
+  "event Unpaused(address account)"
+];
+
+/* ----------------------------------------------------------- utilitaires */
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt0 = (n) => n.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
+const ratioOf = (r, o) => (o > 0 ? (r / o) * 100 : null);
+const fmtPct = (p) => (p === null ? "—" : p.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " %");
+const short = (h) => h.slice(0, 10) + "…" + h.slice(-6);
+function zone(p) {
+  if (p === null) return { cls: "z-verte", label: "Aucun jeton en circulation", icon: "●" };
+  if (p >= 100.5) return { cls: "z-verte", label: "Zone verte — couverture intégrale avec coussin" };
+  if (p >= 100) return { cls: "z-verte", label: "Zone verte — couverture intégrale, sans marge" };
+  if (p >= 98) return { cls: "z-orange", label: "Zone orange — sous-couverture légère, mint impossible" };
+  return { cls: "z-rouge", label: "Zone rouge — sous-couverture significative" };
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+/* ----------------------------------------------------------- rendu */
+function renderCards(reserves, offre, paused, extraSub) {
+  const p = ratioOf(reserves, offre);
+  $("kOffre").textContent = fmt(offre);
+  $("kRes").textContent = fmt(reserves);
+  $("kResSub").textContent = extraSub || "MAD (simulé)";
+  $("kRatio").textContent = fmtPct(p);
+  const z = zone(p);
+  $("kZone").innerHTML = `<span class="status ${z.cls}"><span class="dot" aria-hidden="true"></span>${z.label}</span>`;
+  const ecart = reserves - offre;
+  $("kEcart").textContent = (ecart >= 0 ? "+" : "−") + fmt(Math.abs(ecart));
+  $("kEtat").textContent = (ecart >= 0 ? "Excédent" : "Déficit") + " en MAD (simulé) · contrat " + (paused ? "en pause" : "actif");
+  const al = $("alerte");
+  if (p !== null && p < 100) {
+    al.style.display = "block";
+    al.innerHTML = `<strong>Alerte de couverture :</strong> la réserve attestée ne couvre que ${fmtPct(p)} de l'offre. ` +
+      `Toute nouvelle émission est refusée par le contrat${paused ? " ; les transferts sont suspendus, les remboursements restent ouverts" : ""}.`;
+  } else al.style.display = "none";
+}
+
+function renderBars(reserves) {
+  $("bars").innerHTML = COMPOSITION.map(([nom, part]) => `
+    <div class="row"><div>${nom} <span style="color:var(--text-secondary)">(${fmt0(part * 100)} %)</span></div>
+    <div class="track"><div class="fill" style="width:${part * 100}%"></div></div>
+    <div class="amt">${fmt(reserves * part)} MAD</div></div>`).join("");
+}
+
+function renderJournal(rows) {
+  $("journal").innerHTML = rows.map(r => {
+    const p = ratioOf(r.reserves, r.offre);
+    const tx = r.tx ? `<a href="${CONFIG.explorer}/tx/${r.tx}" target="_blank" rel="noopener">${short(r.tx)}</a>` : "simulé";
+    return `<tr><td>${escapeHtml(r.etape)}</td><td>${escapeHtml(r.op)}</td><td class="num">${r.montant != null ? fmt(r.montant) : "—"}</td>
+      <td class="num">${fmt(r.reserves)}</td><td class="num">${fmt(r.offre)}</td><td class="num">${fmtPct(p)}</td><td>${tx}</td></tr>`;
+  }).join("") || `<tr><td colspan="7">Aucune opération trouvée.</td></tr>`;
+}
+
+function renderChart(points) {
+  const box = $("chart"), tip = $("tip");
+  box.querySelectorAll("svg").forEach(s => s.remove());
+  if (!points.length) return;
+  const W = 900, H = 320, m = { t: 20, r: 150, b: 40, l: 90 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const vals = points.flatMap(p => [p.reserves, p.offre]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.1 || hi * 0.05 || 1; lo = Math.max(0, lo - pad); hi = hi + pad;
+  const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(v => v >= raw);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const nTicks = Math.round((hi - lo) / step);
+  const x = (i) => m.l + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw);
+  const y = (v) => m.t + ih - ((v - lo) / (hi - lo)) * ih;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Évolution des réserves attestées et de l'offre en circulation");
+  let g = "";
+  for (let k = 0; k <= nTicks; k++) {
+    const v = lo + k * step, yy = y(v);
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/>`;
+    g += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end" font-size="12" fill="var(--text-secondary)">${fmt0(v)}</text>`;
+  }
+  points.forEach((p, i) => {
+    g += `<text x="${x(i)}" y="${H - m.b + 20}" text-anchor="middle" font-size="12" fill="var(--text-secondary)">${escapeHtml(p.etape)}</text>`;
+  });
+  const path = (key) => points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p[key])}`).join(" ");
+  g += `<path d="${path("offre")}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  g += `<path d="${path("reserves")}" fill="none" stroke="var(--series-1)" stroke-width="2"/>`;
+  points.forEach((p, i) => {
+    g += `<circle cx="${x(i)}" cy="${y(p.offre)}" r="4" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/>`;
+    g += `<circle cx="${x(i)}" cy="${y(p.reserves)}" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  });
+  const last = points[points.length - 1], li = points.length - 1;
+  let yr = y(last.reserves), yo = y(last.offre);
+  if (Math.abs(yr - yo) < 16) { if (yr <= yo) { yr -= 8; yo += 8; } else { yr += 8; yo -= 8; } }
+  g += `<text x="${x(li) + 10}" y="${yr + 4}" font-size="12" fill="var(--text-primary)">Réserves ${fmt0(last.reserves)}</text>`;
+  g += `<text x="${x(li) + 10}" y="${yo + 4}" font-size="12" fill="var(--text-primary)">Offre ${fmt0(last.offre)}</text>`;
+  points.forEach((p, i) => {
+    const w = points.length > 1 ? iw / (points.length - 1) : iw;
+    g += `<rect class="hit" data-i="${i}" x="${x(i) - w / 2}" y="${m.t}" width="${w}" height="${ih}" fill="transparent"/>`;
+  });
+  g += `<line id="cross" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="var(--text-secondary)" stroke-width="1" opacity="0"/>`;
+  svg.innerHTML = g;
+  box.insertBefore(svg, tip);
+  const cross = svg.querySelector("#cross");
+  svg.querySelectorAll(".hit").forEach(r => {
+    r.addEventListener("mousemove", (ev) => {
+      const i = +r.dataset.i, p = points[i];
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("opacity", 0.5);
+      tip.innerHTML = `<strong>${escapeHtml(p.etape)}</strong> — ${escapeHtml(p.op)}<br>Réserves : ${fmt(p.reserves)} MAD<br>Offre : ${fmt(p.offre)} MADT<br>Ratio : ${fmtPct(ratioOf(p.reserves, p.offre))}`;
+      const rect = box.getBoundingClientRect();
+      let left = ev.clientX - rect.left + 12; if (left > rect.width - 220) left -= 240;
+      tip.style.left = left + "px"; tip.style.top = (ev.clientY - rect.top - 10) + "px"; tip.style.opacity = 1;
+    });
+    r.addEventListener("mouseleave", () => { tip.style.opacity = 0; cross.setAttribute("opacity", 0); });
+  });
+}
+
+/* ----------------------------------------------------------- mode démo */
+function startDemo() {
+  $("mode").textContent = "Mode démo — données simulées S0 à S5";
+  $("meta").innerHTML = "Aucune adresse de contrat configurée : affichage des scénarios du plan. " +
+    "Après le déploiement, renseignez <code>contractAddress</code> et <code>deployBlock</code> dans ce fichier, " +
+    "ou ouvrez <code>index.html?address=0x…&amp;from=numéroDeBloc</code>.";
+  const ctr = $("demoControls"); ctr.hidden = false;
+  const show = (k) => {
+    const pts = DEMO.slice(0, k + 1), cur = pts[pts.length - 1];
+    renderCards(cur.reserves, cur.offre, !!cur.pause, "MAD (simulé) · attestation " + cur.etape);
+    renderBars(cur.reserves); renderChart(pts); renderJournal(pts);
+    ctr.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === k)));
+  };
+  DEMO.forEach((s, i) => {
+    const b = document.createElement("button"); b.textContent = s.etape; b.title = s.op;
+    b.addEventListener("click", () => show(i)); ctr.appendChild(b);
+  });
+  show(DEMO.length - 1);
+}
+
+/* ----------------------------------------------------------- mode réel (Sepolia) */
+async function startLive() {
+  $("mode").textContent = "Lecture en direct — Sepolia";
+  const addr = CONFIG.contractAddress;
+  $("meta").innerHTML = `Contrat : <a href="${CONFIG.explorer}/address/${addr}" target="_blank" rel="noopener">${addr}</a> · lecture en cours…`;
+  const provider = new ethers.JsonRpcProvider(CONFIG.rpcUrl);
+  const c = new ethers.Contract(addr, ABI, provider);
+  const [supply, res, paused, lastAtt, lastRef, latest] = await Promise.all([
+    c.totalSupply(), c.reservesAttestees(), c.paused(), c.derniereAttestation(), c.derniereReference(), provider.getBlockNumber()
+  ]);
+  const offre = Number(supply) / 100, reserves = Number(res) / 100;
+  let sub = "MAD (simulé)";
+  if (Number(lastAtt) > 0) {
+    const jours = Math.floor((Date.now() / 1000 - Number(lastAtt)) / 86400);
+    sub += ` · dernière attestation : ${lastRef || "sans référence"}, il y a ${jours} j`;
+    if (jours > 35) sub += " ⚠ attestation ancienne (> 35 j)";
+  }
+  renderCards(reserves, offre, paused, sub);
+  renderBars(reserves);
+
+  // Historique : lecture des événements par tranches de blocs
+  const from = CONFIG.deployBlock || Math.max(0, latest - 45000);
+  const STEP = 9000; let logs = [];
+  for (let b = from; b <= latest; b += STEP + 1) {
+    const part = await c.queryFilter("*", b, Math.min(latest, b + STEP));
+    logs = logs.concat(part);
+  }
+  logs.sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+  let curOffre = 0, curRes = 0, n = 0; const rows = [], pts = [];
+  for (const l of logs) {
+    if (!l.fragment) continue;
+    const a = l.args, name = l.fragment.name, tx = l.transactionHash;
+    let op = null, montant = null, point = false;
+    if (name === "MintedAgainstReserve") { curOffre += Number(a.montant) / 100; curRes = Number(a.reserves) / 100; op = "Émission (mint)"; montant = Number(a.montant) / 100; point = true; }
+    else if (name === "Redeemed") { curOffre -= Number(a.montant) / 100; curRes = Number(a.reserves) / 100; op = "Remboursement (redeem)"; montant = Number(a.montant) / 100; point = true; }
+    else if (name === "ReserveUpdated") { curRes = Number(a.valeur) / 100; op = "Attestation " + (a.ref || ""); montant = curRes; point = true; }
+    else if (name === "ReserveDeposited") { op = "Dépôt déclaré " + (a.ref || "") + " (non attesté)"; montant = Number(a.montant) / 100; }
+    else if (name === "CoverageAlert") { op = "Alerte de couverture (" + fmtPct(Number(a.ratioBps) / 100) + ")"; }
+    else if (name === "Paused") op = "Mise en pause";
+    else if (name === "Unpaused") op = "Levée de la pause";
+    else if (name === "Transfer" && a.from !== ethers.ZeroAddress && a.to !== ethers.ZeroAddress) { op = "Transfert"; montant = Number(a.value) / 100; }
+    if (!op) continue;
+    n++;
+    const row = { etape: "#" + n, op, montant, reserves: curRes, offre: curOffre, tx };
+    rows.push(row); if (point) pts.push(row);
+  }
+  renderChart(pts); renderJournal(rows);
+  $("meta").innerHTML = `Contrat : <a href="${CONFIG.explorer}/address/${addr}" target="_blank" rel="noopener">${addr}</a>` +
+    ` · bloc lu : ${latest} · dernière lecture : ${new Date().toLocaleString("fr-FR")}`;
+}
+
+if (CONFIG.contractAddress) {
+  startLive().catch(err => {
+    $("meta").innerHTML += `<br><strong style="color:var(--critical-ink)">Erreur de lecture :</strong> ${escapeHtml(err.shortMessage || err.message)}. Vérifiez l'adresse, le bloc de départ et le nœud RPC.`;
+  });
+} else {
+  startDemo();
+}
+</script>
+</body>
+</html>
