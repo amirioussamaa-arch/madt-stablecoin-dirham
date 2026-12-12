@@ -77,7 +77,7 @@ Le registre complet des sources se trouve dans [SOURCES.md](SOURCES.md). Toutes 
 ## Outils utilisés
 
 Solidity, OpenZeppelin Contracts, Remix IDE, MetaMask, réseau de test Ethereum Sepolia, Sepolia Etherscan, GitHub et GitHub Desktop, ethers.js (tableau de bord).
-Assistant d'IA (Claude, Anthropic) : aide à la structuration du plan, à la rédaction du code et à la relecture. Le code a été exécuté, testé et compris par les membres du groupe.
+Un assistant d'intelligence artificielle a été utilisé comme aide à la structuration du plan, à la rédaction du code et à la relecture. Le code a été exécuté, testé et compris par les membres du groupe.
 
 ## Limites
 
