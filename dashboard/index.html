@@ -139,13 +139,14 @@
    (ou passer les valeurs dans l'URL : index.html?address=0x...&from=1234567)
    ===================================================================== */
 const CONFIG = {
-  contractAddress: "",                                        // adresse du contrat MADT
-  deployBlock: 0,                                             // numéro du bloc de déploiement
+  contractAddress: "0x12CE9255F1973Af42a2C67CDC3C3C4259b7Ad779", // contrat MADT déployé sur Sepolia
+  deployBlock: 12266133,                                      // bloc de déploiement
   rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",      // nœud public Sepolia (gratuit)
   explorer: "https://sepolia.etherscan.io"
 };
 
 const params = new URLSearchParams(location.search);
+if (params.get("demo") !== null) CONFIG.contractAddress = "";   // index.html?demo : rejouer les scénarios simulés
 if (params.get("address")) CONFIG.contractAddress = params.get("address");
 if (params.get("from")) CONFIG.deployBlock = Number(params.get("from"));
 
