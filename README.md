@@ -7,7 +7,7 @@ Projet collectif du TP3 Blockchain, Master FinTech (Pr. Elbasri), Groupe 11.
 
 | | |
 |---|---|
-| Tableau de bord en ligne | [Lecture directe du contrat](https://amirioussamaa-arch.github.io/madt-stablecoin-dirham/dashboard/?address=0x12CE9255F1973Af42a2C67CDC3C3C4259b7Ad779&from=12266133) · [mode démo](https://amirioussamaa-arch.github.io/madt-stablecoin-dirham/dashboard/) |
+| Tableau de bord en ligne | [Lecture directe du contrat](https://amirioussamaa-arch.github.io/madt-stablecoin-dirham/dashboard/?address=0x12CE9255F1973Af42a2C67CDC3C3C4259b7Ad779&from=12266133) · [mode démo (scénarios simulés)](https://amirioussamaa-arch.github.io/madt-stablecoin-dirham/dashboard/?demo) |
 | Contrat sur Sepolia | [0x12CE9255F1973Af42a2C67CDC3C3C4259b7Ad779](https://sepolia.etherscan.io/address/0x12CE9255F1973Af42a2C67CDC3C3C4259b7Ad779) |
 | Bloc de déploiement | 12266133 (détails et liens de toutes les transactions : [docs/deploiement.md](docs/deploiement.md)) |
 
@@ -68,7 +68,16 @@ npm install
 npm test
 ```
 
-[À COMPLÉTER : coller ici la sortie de `npm test`.]
+Résultat : **15 vérifications sur 15 réussies** (tests T1 à T10, puis scénarios S0 à S5 rejoués sur une blockchain locale). Le détail de chaque test et la sortie complète figurent dans `docs/tests.md`.
+
+## Répartition du travail
+
+| Membre | Issues | Contributions |
+|---|---|---|
+| Amiri Oussama | #3, #5, #6, #9 | Organisation du dépôt et des Issues ; contrat `MADT.sol` et tests automatisés ; déploiement et vérification sur Sepolia ; exécution des scénarios S0 à S5 ; README et registre des transactions (`docs/deploiement.md`) |
+| Mehdi Adraoui | #1, #2, #4, #7, #8 | Cadre réglementaire et comparaison internationale (`docs/rapport.md`) ; registre des sources (`SOURCES.md`) ; documentation des tests (`docs/tests.md`) ; branchement du tableau de bord sur le contrat ; attestation simulée des réserves |
+
+Chaque contribution passe par une branche et une Pull Request relue par l'autre membre avant son intégration dans `main`.
 
 ## Sources
 
